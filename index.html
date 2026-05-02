@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>3D |ψ|² Field – Gaussian Wave Packet</title>
+<style>
+  body {
+    margin: 0;
+    overflow: hidden;
+    background: #050509;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Inter", sans-serif;
+  }
+  .label {
+    position: fixed;
+    top: 14px;
+    left: 18px;
+    color: #f5f5f5;
+    font-size: 13px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    opacity: 0.8;
+    z-index: 10;
+  }
+</style>
+</head>
+<body>
+<div class="label">3D |ψ(x,t)|² – Gaussian Wave Packet</div>
+
+<script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+<script>
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x050509);
+
+// camera
+const camera = new THREE.PerspectiveCamera(
+  45,
+  window.innerWidth / window.innerHeight,
+  0.1,
+  1000
+);
+camera.position.set(0, 15, 25);
+camera.lookAt(0, 0, 0);
+
+// renderer
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(window.devicePixelRatio);
+document.body.appendChild(renderer.domElement);
+
+// lights
+const dirLight = new THREE.DirectionalLight(0xffffff, 1.0);
+dirLight.position.set(10, 20, 10);
+scene.add(dirLight);
+scene.add(new THREE.AmbientLight(0x404040));
+
+// grid / axes hint
+const grid = new THREE.GridHelper(30, 15, 0x222233, 0x111118);
+grid.position.y = 0;
+scene.add(grid);
+
+// geometry for |ψ|² surface
+const segmentsX = 140;
+const segmentsZ = 80;
+const width = 30;
+const depth = 20;
+
+const geometry = new THREE.PlaneGeometry(width, depth, segmentsX, segmentsZ);
+geometry.rotateX(-Math.PI / 2);
+
+// simple probability density model
+function prob(x, t, k0 = 5, sigma0 = 0.7) {
+  const alpha = 0.02; // dispersion strength
+  const sigma = Math.sqrt(sigma0 * sigma0 + alpha * t * t);
+  const xShift = x - t; // group velocity ~ 1
+  const env = Math.exp(-xShift * xShift / (2 * sigma * sigma));
+  return env * env;
+}
+
+let t = 0;
+
+const material = new THREE.MeshStandardMaterial({
+  color: 0x00d4ff,
+  emissive: 0x001020,
+  metalness: 0.1,
+  roughness: 0.4,
+  side: THREE.DoubleSide,
+  flatShading: true
+});
+
+const surface = new THREE.Mesh(geometry, material);
+surface.position.y = 0.01;
+scene.add(surface);
+
+function updateSurface() {
+  const pos = geometry.attributes.position;
+  const count = pos.count;
+
+  for (let i = 0; i < count; i++) {
+    const x = pos.getX(i);
+    const z = pos.getZ(i);
+
+    // map plane x to a slightly stretched coordinate for the packet
+    const xNorm = (x / (width / 2)) * 15; // ~[-15, 15]
+    const p = prob(xNorm, t);
+    const y = p * 8; // vertical scale
+
+    pos.setY(i, y);
+  }
+
+  pos.needsUpdate = true;
+  geometry.computeVertexNormals();
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  t += 0.03;
+
+  updateSurface();
+
+  surface.rotation.y += 0.0025;
+  renderer.render(scene, camera);
+}
+
+animate();
+
+window.addEventListener("resize", () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+</script>
+</body>
+</html>
